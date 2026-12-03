@@ -19,7 +19,7 @@ export const hero = {
   lines: ['I run programmatic', 'deals & campaigns', 'that'],
   accent: 'deliver.',
   current: 'Programmatic Analyst at Charter Communications, New York.',
-  formerly: 'Formerly at Last Dress, Opiam Analytics and Emend HCM.',
+  formerly: 'Formerly at Yolo A Fund, Opiam Analytics and Emend HCM.',
 };
 
 export const summary =
@@ -63,7 +63,7 @@ export const roles: Role[] = [
     location: 'New Jersey, USA',
     start: '2025-07',
     end: '2026-02',
-    short: 'Last Dress',
+    short: 'Yolo A Fund',
     summary: 'Amazon DSP strategy, pacing and optimization for an eCommerce brand.',
     tools: ['Amazon DSP', 'ROAS', 'Audience strategy'],
     points: [

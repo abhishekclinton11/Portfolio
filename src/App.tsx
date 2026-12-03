@@ -5,11 +5,14 @@ import {
   degrees,
   hero,
   initiatives,
+  places,
   profile,
   roles,
   skills,
   summary,
 } from './content';
+import type { PlaceId } from './content';
+import { LAND, project } from './worldDots';
 
 const resumeHref = `${import.meta.env.BASE_URL}${encodeURI(RESUME_FILE)}`;
 const photoSrc = `${import.meta.env.BASE_URL}Profile.jpeg`;
@@ -237,92 +240,154 @@ function Hero() {
   );
 }
 
-/* ---------- career timeline ---------- */
+/* ---------- career map ---------- */
 
-function Timeline() {
+const U = 10; // svg units per map cell
+const VIEW = { x: 200, y: 20, w: 1120, h: 520 }; // roughly 130W to 150E, 75N to 55S
+
+const toSvg = (lon: number, lat: number) => {
+  const p = project(lon, lat);
+  return { x: p.x * U + U / 2, y: p.y * U + U / 2 };
+};
+
+const PINS = places.map((p) => ({ ...p, ...toSvg(p.lon, p.lat) }));
+const CURRENT_PLACE = roles.find((r) => r.end === null)?.place;
+
+// Land dots inside the view, brighter close to a pin.
+const DOTS = LAND.map(([c, r]) => {
+  const x = c * U + U / 2;
+  const y = r * U + U / 2;
+  const d = Math.min(...PINS.map((p) => Math.hypot(p.x - x, p.y - y)));
+  return { x, y, o: 0.12 + 0.5 * Math.max(0, 1 - d / 110) };
+}).filter((d) => d.x > VIEW.x && d.x < VIEW.x + VIEW.w && d.y > VIEW.y && d.y < VIEW.y + VIEW.h);
+
+// Flight path from the first place to the current one, bowed north like a great circle.
+const FROM = PINS[0];
+const TO = PINS[PINS.length - 1];
+const ARC = `M${FROM.x} ${FROM.y} Q${(FROM.x + TO.x) / 2} ${Math.min(FROM.y, TO.y) - Math.abs(FROM.x - TO.x) * 0.42} ${TO.x} ${TO.y}`;
+
+const year = (ym: string) => Number(ym.slice(0, 4));
+
+function formatYears(start: string, end: string | null) {
+  if (!end) return `${year(start)} – now`;
+  return year(start) === year(end) ? `${year(start)}` : `${year(start)} – ${year(end)}`;
+}
+
+function placeStops(id: PlaceId) {
+  const items = [
+    ...roles
+      .filter((r) => r.place === id)
+      .map((r) => ({ key: r.start, sort: r.start, name: r.short, detail: `${r.title.split(' – ')[0]}, ${formatYears(r.start, r.end)}` })),
+    ...degrees
+      .filter((d) => d.place === id)
+      .map((d) => ({ key: d.date, sort: d.date, name: d.schoolShort, detail: `${d.label}, ${year(d.date)}` })),
+  ].sort((a, b) => b.sort.localeCompare(a.sort));
+  const starts = [
+    ...roles.filter((r) => r.place === id).map((r) => year(r.start)),
+    ...degrees.filter((d) => d.place === id).map((d) => year(d.date)),
+  ];
+  const ends = [
+    ...roles.filter((r) => r.place === id).map((r) => (r.end ? year(r.end) : Infinity)),
+    ...degrees.filter((d) => d.place === id).map((d) => year(d.date)),
+  ];
+  const from = Math.min(...starts);
+  const to = Math.max(...ends);
+  const span = to === Infinity ? `${from} – now` : from === to ? `${from}` : `${from} – ${to}`;
+  return { items, span };
+}
+
+function CareerMap() {
   const { ref, inView } = useInView<HTMLDivElement>(0.3);
-  const axisStart = 2022;
-  const now = new Date();
-  const axisEndYear = now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0);
-  const total = (axisEndYear + 1 - axisStart) * 12;
-  const nowIndex = (now.getFullYear() - axisStart) * 12 + now.getMonth() + 1;
-
-  const pos = (ym: string, inclusive = false) => {
-    const { y, m } = parseMonth(ym);
-    return (((y - axisStart) * 12 + (m - 1) + (inclusive ? 1 : 0)) / total) * 100;
-  };
-  const yearLeft = (y: number) => `${((y - axisStart) * 12 * 100) / total}%`;
-
-  const years: number[] = [];
-  for (let y = axisStart; y <= axisEndYear; y += 1) years.push(y);
-
-  const gridlines = years.map((y) => <span key={y} className="tl-grid" style={{ left: yearLeft(y) }} aria-hidden="true" />);
+  const [reduceMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
 
   return (
     <section id="career" className="block" aria-labelledby="career-title">
       <div className="block-head">
         <h2 id="career-title" className="block-title">
-          Career at a <em className="metal">glance</em>
+          From India to <em className="metal">New York</em>
         </h2>
-        <p className="block-note">Each bar is one role, drawn from its start to end date.</p>
+        <p className="block-note">Where I&rsquo;ve studied and worked, from 2022 to today.</p>
       </div>
 
       <div className="frame" onPointerMove={trackSpotlight}>
-        <div className={`window timeline${inView ? ' is-in' : ''}`} ref={ref}>
+        <div className={`window map-window${inView ? ' is-in' : ''}`} ref={ref}>
           <WindowChrome />
-          <div className="tl-body">
-            <div className="tl-row tl-axis" aria-hidden="true">
-              <div />
-              <div className="tl-track">
-                {years.map((y) => (
-                  <span key={y} className="tl-year" style={{ left: yearLeft(y) }}>
-                    {y}
-                  </span>
-                ))}
-              </div>
-            </div>
+          <div className="map-canvas">
+            <svg
+              className="map-svg"
+              viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`}
+              role="img"
+              aria-label="World map with a path from India to the New York area"
+            >
+              <defs>
+                <linearGradient id="arc-grad" gradientUnits="userSpaceOnUse" x1={FROM.x} y1={FROM.y} x2={TO.x} y2={TO.y}>
+                  <stop offset="0" stopColor="#fff" stopOpacity="0.25" />
+                  <stop offset="1" stopColor="#fff" stopOpacity="1" />
+                </linearGradient>
+                <radialGradient id="pin-glow">
+                  <stop offset="0" stopColor="#fff" stopOpacity="0.35" />
+                  <stop offset="1" stopColor="#fff" stopOpacity="0" />
+                </radialGradient>
+              </defs>
 
-            <ol className="tl-list">
-              {[...roles].reverse().map((r, i) => {
-                const left = pos(r.start);
-                const right = r.end ? pos(r.end, true) : (nowIndex / total) * 100;
-                const current = r.end === null;
+              <g className="map-dots">
+                {DOTS.map((d) => (
+                  <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r={2.3} fillOpacity={d.o} />
+                ))}
+              </g>
+
+              <path className="map-arc-base" d={ARC} />
+              <path id="career-arc" className="map-arc" d={ARC} pathLength={1} />
+              {inView && !reduceMotion && (
+                <circle className="map-comet" r={4}>
+                  <animateMotion dur="4s" begin="1.8s" repeatCount="indefinite" path={ARC} />
+                </circle>
+              )}
+
+              {PINS.map((p) => (
+                <g
+                  key={p.id}
+                  className={`map-pin${p.id === CURRENT_PLACE ? ' is-current' : ''}`}
+                  transform={`translate(${p.x} ${p.y})`}
+                >
+                  <circle className="pin-halo" r={34} />
+                  <circle className="pin-pulse" r={9} />
+                  <circle className="pin-ring" r={9} />
+                  <circle className="pin-core" r={5} />
+                  <text className="pin-label" x={14} y={5}>
+                    {p.name}
+                  </text>
+                </g>
+              ))}
+            </svg>
+
+            <ol className="map-stops">
+              {PINS.map((p, i) => {
+                const { items, span } = placeStops(p.id);
+                const style = {
+                  '--px': `${((p.x - VIEW.x) / VIEW.w) * 100}%`,
+                  '--py': `${((p.y - VIEW.y) / VIEW.h) * 100}%`,
+                  '--ax': i === 0 ? 0.72 : 0.3,
+                } as CSSProperties;
                 return (
-                  <li key={r.start} className="tl-row">
-                    <div className="tl-label">
-                      <span className="tl-company">{r.short}</span>
-                      <span className="tl-dates">{formatRange(r.start, r.end)}</span>
+                  <li key={p.id} className={`stop${p.id === CURRENT_PLACE ? ' is-current' : ''}`} style={style}>
+                    <div className="stop-head">
+                      <h3 className="stop-name">{p.name}</h3>
+                      <span className="stop-span">{span}</span>
                     </div>
-                    <div className="tl-track">
-                      {gridlines}
-                      <span
-                        className={`tl-bar${current ? ' is-current' : ''}`}
-                        style={{ left: `${left}%`, width: `${right - left}%`, transitionDelay: `${i * 120}ms` }}
-                        aria-hidden="true"
-                      >
-                        {current && <span className="tl-live" />}
-                      </span>
-                    </div>
+                    <ul className="stop-list">
+                      {items.map((it) => (
+                        <li key={it.key}>
+                          <span className="stop-item">{it.name}</span>
+                          <span className="stop-detail">{it.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 );
               })}
-              <li className="tl-row">
-                <div className="tl-label">
-                  <span className="tl-company">Degrees</span>
-                  <span className="tl-dates">Graduation dates</span>
-                </div>
-                <div className="tl-track">
-                  {gridlines}
-                  {degrees.map((d) => (
-                    <span key={d.date} className="tl-milestone" style={{ left: `${pos(d.date, true)}%` }}>
-                      <span className="tl-diamond" aria-hidden="true" />
-                      <span className="tl-milestone-label">
-                        {d.short}, {formatMonth(d.date)}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              </li>
             </ol>
           </div>
         </div>
@@ -563,7 +628,7 @@ export default function App() {
       <main id="main">
         <Hero />
         <div className="container">
-          <Timeline />
+          <CareerMap />
           <Work />
           <Skills />
           <About />

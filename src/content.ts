@@ -22,6 +22,14 @@ export const hero = {
   formerly: 'Formerly at Yolo A Fund, Opiam Analytics and Emend HCM.',
 };
 
+// Pins on the career map. Coordinates are approximate city centres.
+export type PlaceId = 'india' | 'nyc';
+
+export const places: { id: PlaceId; name: string; lon: number; lat: number }[] = [
+  { id: 'india', name: 'India', lon: 78.5, lat: 17.4 },
+  { id: 'nyc', name: 'New York area', lon: -74.0, lat: 40.7 },
+];
+
 export const summary =
   'Programmatic advertising specialist with experience across DV360, Amazon DSP, Magnite, FreeWheel and CTV. Skilled in campaign activation, audience strategy, pacing, optimization, deal management, QA and reporting. Experienced with PG, PMP and Deal-ID campaigns, troubleshooting delivery issues, and providing actionable performance insights. Strong in stakeholder collaboration, training and programmatic operations.';
 
@@ -34,6 +42,7 @@ export type Role = {
   end: string | null; // YYYY-MM, or null for present
   short: string; // short company name for the timeline
   summary: string; // one line shown on the collapsed card
+  place: PlaceId; // pin on the career map
   tools: string[];
   points: string[];
 };
@@ -46,6 +55,7 @@ export const roles: Role[] = [
     start: '2026-02',
     end: null,
     short: 'Charter Communications',
+    place: 'nyc',
     summary: 'Deal intake, setup and QA for PG, PMP and Deal-ID campaigns across Magnite and FreeWheel CTV.',
     tools: ['Magnite', 'FreeWheel', 'CTV', 'PG', 'PMP', 'Deal-ID'],
     points: [
@@ -64,6 +74,7 @@ export const roles: Role[] = [
     start: '2025-07',
     end: '2026-02',
     short: 'Yolo A Fund',
+    place: 'nyc',
     summary: 'Amazon DSP strategy, pacing and optimization for an eCommerce brand.',
     tools: ['Amazon DSP', 'ROAS', 'Audience strategy'],
     points: [
@@ -81,6 +92,7 @@ export const roles: Role[] = [
     start: '2022-11',
     end: '2023-11',
     short: 'Opiam Analytics',
+    place: 'india',
     summary: 'DV360 optimization, campaign activation, reporting and trader training for B2B clients.',
     tools: ['DV360', 'GA4', 'Looker Studio', 'Excel'],
     points: [
@@ -98,6 +110,7 @@ export const roles: Role[] = [
     start: '2022-05',
     end: '2022-10',
     short: 'Emend HCM',
+    place: 'india',
     summary: 'Campaign operations, QA and creative coordination across paid media.',
     tools: ['Ad operations', 'Creative QA', 'Paid media'],
     points: [
@@ -114,14 +127,20 @@ export const degrees = [
   {
     degree: 'Master of Science in Digital Marketing and Media',
     short: 'M.S.',
+    label: 'M.S. in Digital Marketing and Media',
     school: 'Yeshiva University, Katz School of Science and Health',
+    schoolShort: 'Yeshiva University',
+    place: 'nyc' as PlaceId,
     location: 'New York, NY',
     date: '2025-05',
   },
   {
     degree: 'Bachelor of Business Administration (Marketing)',
     short: 'BBA',
+    label: 'BBA in Marketing',
     school: 'Avinash Degree College, Osmania University',
+    schoolShort: 'Osmania University',
+    place: 'india' as PlaceId,
     location: 'India',
     date: '2022-05',
   },

@@ -12,32 +12,18 @@ export const profile = {
   phone: '551-344-8382',
   phoneHref: 'tel:+15513448382',
   linkedin: 'https://www.linkedin.com/in/abhishek-clinton/',
-  lead:
-    'Programmatic advertising specialist working across DV360, Amazon DSP, Magnite, FreeWheel and CTV — from deal intake and campaign activation to pacing, QA and performance reporting.',
   platforms: ['DV360', 'Amazon DSP', 'Magnite', 'FreeWheel', 'CTV'],
+};
+
+export const hero = {
+  lines: ['I run programmatic', 'deals & campaigns', 'that'],
+  accent: 'deliver.',
+  current: 'Programmatic Analyst at Charter Communications, New York.',
+  formerly: 'Formerly at Last Dress, Opiam Analytics and Emend HCM.',
 };
 
 export const summary =
   'Programmatic advertising specialist with experience across DV360, Amazon DSP, Magnite, FreeWheel and CTV. Skilled in campaign activation, audience strategy, pacing, optimization, deal management, QA and reporting. Experienced with PG, PMP and Deal-ID campaigns, troubleshooting delivery issues, and providing actionable performance insights. Strong in stakeholder collaboration, training and programmatic operations.';
-
-export const focusAreas = [
-  {
-    title: 'Deals and activation',
-    text: 'Deal intake and campaign setup for Programmatic Guaranteed, PMP and Deal-ID buys across DSPs and SSPs.',
-  },
-  {
-    title: 'Pacing and optimization',
-    text: 'Budget and delivery pacing, audience and inventory optimization, and troubleshooting delivery issues.',
-  },
-  {
-    title: 'QA and data validation',
-    text: 'Campaign health checks that keep setup, delivery and reporting accurate.',
-  },
-  {
-    title: 'Reporting and insight',
-    text: 'Excel, GA4 and Looker Studio reporting on spend, reach, frequency and ROI, turned into actionable insights.',
-  },
-];
 
 export type Role = {
   title: string;
@@ -47,6 +33,7 @@ export type Role = {
   start: string; // YYYY-MM
   end: string | null; // YYYY-MM, or null for present
   short: string; // short company name for the timeline
+  summary: string; // one line shown on the collapsed card
   tools: string[];
   points: string[];
 };
@@ -59,6 +46,7 @@ export const roles: Role[] = [
     start: '2026-02',
     end: null,
     short: 'Charter Communications',
+    summary: 'Deal intake, setup and QA for PG, PMP and Deal-ID campaigns across Magnite and FreeWheel CTV.',
     tools: ['Magnite', 'FreeWheel', 'CTV', 'PG', 'PMP', 'Deal-ID'],
     points: [
       'Manage programmatic deal intake, campaign setup and operational workflows across Magnite and FreeWheel CTV environments.',
@@ -76,6 +64,7 @@ export const roles: Role[] = [
     start: '2025-07',
     end: '2026-02',
     short: 'Last Dress',
+    summary: 'Amazon DSP strategy, pacing and optimization for an eCommerce brand.',
     tools: ['Amazon DSP', 'ROAS', 'Audience strategy'],
     points: [
       'Managed Amazon DSP campaigns, translating business objectives into audience, inventory, activation and optimization strategies.',
@@ -92,6 +81,7 @@ export const roles: Role[] = [
     start: '2022-11',
     end: '2023-11',
     short: 'Opiam Analytics',
+    summary: 'DV360 optimization, campaign activation, reporting and trader training for B2B clients.',
     tools: ['DV360', 'GA4', 'Looker Studio', 'Excel'],
     points: [
       'Optimized programmatic campaigns in Google DV360 for B2B clients, improving conversion performance.',
@@ -108,6 +98,7 @@ export const roles: Role[] = [
     start: '2022-05',
     end: '2022-10',
     short: 'Emend HCM',
+    summary: 'Campaign operations, QA and creative coordination across paid media.',
     tools: ['Ad operations', 'Creative QA', 'Paid media'],
     points: [
       'Supported digital campaign operations, QA and creative coordination across paid media campaigns.',

@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import {
   RESUME_FILE,
   degrees,
-  focusAreas,
+  hero,
   initiatives,
   profile,
   roles,
@@ -31,7 +32,41 @@ function formatRange(start: string, end: string | null) {
   return `${formatMonth(start)} – ${end ? formatMonth(end) : 'Present'}`;
 }
 
-/* ---------- icons (inline so the site needs no icon package) ---------- */
+/* ---------- helpers ---------- */
+
+// Soft light that follows the pointer across glass cards.
+function trackSpotlight(e: PointerEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+}
+
+function useInView<T extends Element>(threshold = 0.25) {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || inView) return;
+    if (!('IntersectionObserver' in window)) {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [inView, threshold]);
+  return { ref, inView };
+}
+
+/* ---------- icons ---------- */
 
 function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return (
@@ -41,7 +76,7 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -51,6 +86,27 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   );
 }
 
+const ArrowUpRight = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M7 17 17 7" />
+    <path d="M8 7h9v9" />
+  </Icon>
+);
+
+const ArrowDown = () => (
+  <Icon size={34}>
+    <path d="M12 3v18" />
+    <path d="m5 14 7 7 7-7" />
+  </Icon>
+);
+
+const ArrowRight = () => (
+  <Icon size={26}>
+    <path d="M3 12h18" />
+    <path d="m14 5 7 7-7 7" />
+  </Icon>
+);
+
 const DownloadIcon = () => (
   <Icon>
     <path d="M12 4v11" />
@@ -59,113 +115,132 @@ const DownloadIcon = () => (
   </Icon>
 );
 
-const MailIcon = () => (
-  <Icon>
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3.5 7 8.5 6 8.5-6" />
-  </Icon>
-);
+/* ---------- top bar ---------- */
 
-const PhoneIcon = () => (
-  <Icon>
-    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
-  </Icon>
-);
+const SECTIONS = [
+  { id: 'work', label: 'Work' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'about', label: 'About' },
+];
 
-const LinkedInIcon = () => (
-  <Icon>
-    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z" />
-    <rect x="2" y="9" width="4" height="12" />
-    <circle cx="4" cy="4" r="2" />
-  </Icon>
-);
+function TopBar() {
+  const [active, setActive] = useState('work');
 
-/* ---------- layout pieces ---------- */
+  useEffect(() => {
+    const onScroll = () => {
+      const mid = window.innerHeight * 0.4;
+      let current = 'work';
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top <= mid) current = s.id;
+      }
+      setActive(current);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const index = Math.max(0, SECTIONS.findIndex((s) => s.id === active));
+
   return (
-    <section id={id} className="section" aria-labelledby={`${id}-title`}>
-      <div className="wrap section-grid">
-        <h2 id={`${id}-title`} className="section-title">
-          {title}
-        </h2>
-        <div className="section-body">{children}</div>
-      </div>
-    </section>
-  );
-}
+    <header className="topbar">
+      <a href="#top" className="brand">
+        <span className="brand-name">{profile.name}</span>
+        <span className="brand-role">{profile.currentRole}</span>
+      </a>
 
-function Nav() {
-  const links = [
-    ['About', '#about'],
-    ['Experience', '#experience'],
-    ['Skills', '#skills'],
-    ['Education', '#education'],
-    ['Contact', '#contact'],
-  ];
-  return (
-    <header className="nav">
-      <div className="wrap nav-inner">
-        <a href="#top" className="nav-name">
-          {profile.name}
+      <nav className="pill" aria-label="Sections" style={{ '--i': index } as CSSProperties}>
+        <span className="pill-thumb" aria-hidden="true" />
+        {SECTIONS.map((s) => (
+          <a key={s.id} href={`#${s.id}`} aria-current={active === s.id ? 'true' : undefined}>
+            {s.label}
+          </a>
+        ))}
+      </nav>
+
+      <div className="toplinks">
+        <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">
+          LinkedIn <ArrowUpRight />
         </a>
-        <nav aria-label="Sections">
-          <ul className="nav-links">
-            {links.map(([label, href]) => (
-              <li key={href}>
-                <a href={href}>{label}</a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <a href={resumeHref} download="Abhishek_Clinton_Resume.pdf" className="btn btn-small">
-          Résumé
+        <a href={resumeHref} target="_blank" rel="noopener noreferrer">
+          Resume <ArrowUpRight />
         </a>
       </div>
     </header>
   );
 }
 
+/* ---------- window chrome ---------- */
+
+function WindowChrome({ status }: { status?: ReactNode }) {
+  return (
+    <div className="chrome" aria-hidden="true">
+      <span className="lights">
+        <i />
+        <i />
+        <i />
+      </span>
+      {status}
+    </div>
+  );
+}
+
+/* ---------- hero ---------- */
+
 function Hero() {
   return (
     <section id="top" className="hero">
-      <div className="wrap hero-grid">
-        <div className="hero-text">
-          <h1 className="hero-name">{profile.name}</h1>
-          <p className="hero-role">
-            <span className="live-dot" aria-hidden="true" />
-            {profile.currentRole} at {profile.currentCompany}, {profile.currentLocation}
-          </p>
-          <p className="hero-lead">{profile.lead}</p>
-          <div className="hero-actions">
-            <a href={resumeHref} download="Abhishek_Clinton_Resume.pdf" className="btn">
-              <DownloadIcon />
-              Download résumé
-            </a>
-            <a href={`mailto:${profile.email}`} className="btn btn-ghost">
-              <MailIcon />
-              Email me
-            </a>
-            <a href={profile.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
-              <LinkedInIcon />
-              LinkedIn
+      <div className="frame hero-frame">
+        <div className="window hero-window">
+          <WindowChrome
+            status={
+              <span className="status">
+                <span className="status-dot" aria-hidden="true" />
+                Delivering
+              </span>
+            }
+          />
+          <div className="hero-body">
+            <h1 className="hero-title">
+              {hero.lines.map((line, i) => (
+                <span key={line} className="hero-line">
+                  {line}
+                  {i === hero.lines.length - 1 && (
+                    <>
+                      {' '}
+                      <em className="metal">{hero.accent}</em>
+                    </>
+                  )}
+                </span>
+              ))}
+            </h1>
+
+            <div className="hero-meta">
+              <p className="hero-current">{hero.current}</p>
+              <p className="hero-formerly">{hero.formerly}</p>
+            </div>
+
+            <ul className="hero-platforms" aria-label="Platforms">
+              {profile.platforms.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+
+            <a href="#career" className="hero-down" aria-label="Scroll to career timeline">
+              <ArrowDown />
             </a>
           </div>
         </div>
-        <figure className="hero-photo">
-          <img src={photoSrc} alt={`Portrait of ${profile.name}`} width={896} height={814} />
-        </figure>
-      </div>
-      <div className="wrap">
-        <Timeline />
       </div>
     </section>
   );
 }
 
-/* ---------- career timeline: roles drawn like campaign flights ---------- */
+/* ---------- career timeline ---------- */
 
 function Timeline() {
+  const { ref, inView } = useInView<HTMLDivElement>(0.3);
   const axisStart = 2022;
   const now = new Date();
   const axisEndYear = now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0);
@@ -176,235 +251,259 @@ function Timeline() {
     const { y, m } = parseMonth(ym);
     return (((y - axisStart) * 12 + (m - 1) + (inclusive ? 1 : 0)) / total) * 100;
   };
+  const yearLeft = (y: number) => `${((y - axisStart) * 12 * 100) / total}%`;
 
   const years: number[] = [];
   for (let y = axisStart; y <= axisEndYear; y += 1) years.push(y);
 
-  const flights = [...roles].reverse();
+  const gridlines = years.map((y) => <span key={y} className="tl-grid" style={{ left: yearLeft(y) }} aria-hidden="true" />);
 
   return (
-    <section className="timeline" aria-labelledby="timeline-title">
-      <div className="timeline-head">
-        <h2 id="timeline-title" className="timeline-title">
-          Career timeline
+    <section id="career" className="block" aria-labelledby="career-title">
+      <div className="block-head">
+        <h2 id="career-title" className="block-title">
+          Career at a <em className="metal">glance</em>
         </h2>
-        <p className="timeline-note">Each bar is one role, from start to end date.</p>
+        <p className="block-note">Each bar is one role, drawn from its start to end date.</p>
       </div>
 
-      <div className="tl-row tl-axis" aria-hidden="true">
-        <div />
-        <div className="tl-track">
-          {years.map((y) => (
-            <span key={y} className="tl-year" style={{ left: `${((y - axisStart) * 12 * 100) / total}%` }}>
-              {y}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <ol className="tl-list">
-        {flights.map((r, i) => {
-          const left = pos(r.start);
-          const right = r.end ? pos(r.end, true) : (nowIndex / total) * 100;
-          const current = r.end === null;
-          return (
-            <li key={r.start} className="tl-row">
-              <div className="tl-label">
-                <span className="tl-company">{r.short}</span>
-                <span className="tl-dates">{formatRange(r.start, r.end)}</span>
-              </div>
+      <div className="frame" onPointerMove={trackSpotlight}>
+        <div className={`window timeline${inView ? ' is-in' : ''}`} ref={ref}>
+          <WindowChrome />
+          <div className="tl-body">
+            <div className="tl-row tl-axis" aria-hidden="true">
+              <div />
               <div className="tl-track">
                 {years.map((y) => (
-                  <span
-                    key={y}
-                    className="tl-grid"
-                    aria-hidden="true"
-                    style={{ left: `${((y - axisStart) * 12 * 100) / total}%` }}
-                  />
+                  <span key={y} className="tl-year" style={{ left: yearLeft(y) }}>
+                    {y}
+                  </span>
                 ))}
-                <span
-                  className={`tl-bar${current ? ' is-current' : ''}`}
-                  style={{ left: `${left}%`, width: `${right - left}%`, animationDelay: `${i * 90}ms` }}
-                  aria-hidden="true"
-                >
-                  {current && <span className="tl-live" />}
-                </span>
               </div>
-            </li>
-          );
-        })}
-        <li className="tl-row tl-degrees">
-          <div className="tl-label">
-            <span className="tl-company">Degrees</span>
-            <span className="tl-dates">Graduation dates</span>
+            </div>
+
+            <ol className="tl-list">
+              {[...roles].reverse().map((r, i) => {
+                const left = pos(r.start);
+                const right = r.end ? pos(r.end, true) : (nowIndex / total) * 100;
+                const current = r.end === null;
+                return (
+                  <li key={r.start} className="tl-row">
+                    <div className="tl-label">
+                      <span className="tl-company">{r.short}</span>
+                      <span className="tl-dates">{formatRange(r.start, r.end)}</span>
+                    </div>
+                    <div className="tl-track">
+                      {gridlines}
+                      <span
+                        className={`tl-bar${current ? ' is-current' : ''}`}
+                        style={{ left: `${left}%`, width: `${right - left}%`, transitionDelay: `${i * 120}ms` }}
+                        aria-hidden="true"
+                      >
+                        {current && <span className="tl-live" />}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+              <li className="tl-row">
+                <div className="tl-label">
+                  <span className="tl-company">Degrees</span>
+                  <span className="tl-dates">Graduation dates</span>
+                </div>
+                <div className="tl-track">
+                  {gridlines}
+                  {degrees.map((d) => (
+                    <span key={d.date} className="tl-milestone" style={{ left: `${pos(d.date, true)}%` }}>
+                      <span className="tl-diamond" aria-hidden="true" />
+                      <span className="tl-milestone-label">
+                        {d.short}, {formatMonth(d.date)}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </li>
+            </ol>
           </div>
-          <div className="tl-track">
-            {years.map((y) => (
-              <span
-                key={y}
-                className="tl-grid"
-                aria-hidden="true"
-                style={{ left: `${((y - axisStart) * 12 * 100) / total}%` }}
-              />
-            ))}
-            {degrees.map((d) => (
-              <span key={d.date} className="tl-milestone" style={{ left: `${pos(d.date, true)}%` }}>
-                <span className="tl-diamond" aria-hidden="true" />
-                <span className="tl-milestone-label">
-                  {d.short}, {formatMonth(d.date)}
-                </span>
-              </span>
-            ))}
-          </div>
-        </li>
-      </ol>
+        </div>
+      </div>
     </section>
   );
 }
 
-/* ---------- sections ---------- */
+/* ---------- work ---------- */
 
-function About() {
+function RoleCard({ role, defaultOpen }: { role: (typeof roles)[number]; defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = `role-${role.start}`;
   return (
-    <Section id="about" title="About">
-      <p className="lede">{summary}</p>
-      <dl className="focus">
-        {focusAreas.map((f) => (
-          <div key={f.title} className="focus-item">
-            <dt>{f.title}</dt>
-            <dd>{f.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </Section>
-  );
-}
+    <article className={`frame role${open ? ' is-open' : ''}`} onPointerMove={trackSpotlight}>
+      <div className="card">
+        <button
+          type="button"
+          className="role-head"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="role-heading">
+            <span className="role-company">{role.short}</span>
+            <span className="role-line">
+              <strong>
+                {role.title}, {formatRange(role.start, role.end)}
+              </strong>{' '}
+              — {role.summary}
+            </span>
+          </span>
+          <span className="role-arrow">
+            <ArrowRight />
+          </span>
+        </button>
 
-function Experience() {
-  return (
-    <Section id="experience" title="Experience">
-      <div className="roles">
-        {roles.map((r) => (
-          <article key={r.start} className="role">
-            <div className="role-meta">
-              <p className="role-dates">{formatRange(r.start, r.end)}</p>
-              <p>{r.location}</p>
-            </div>
-            <div className="role-main">
-              <h3 className="role-title">{r.title}</h3>
-              <p className="role-company">
-                {r.company}
-                {r.companyNote && <span className="role-note"> ({r.companyNote})</span>}
-              </p>
+        <div id={panelId} className="role-panel" role="region" aria-label={`${role.short} details`}>
+          <div className="role-panel-inner">
+            <div className="role-detail">
               <ul className="role-points">
-                {r.points.map((p) => (
+                {role.points.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>
-              <ul className="tags" aria-label="Platforms and focus">
-                {r.tools.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
+              <div className="role-side">
+                <p className="role-side-label">{role.company}</p>
+                {role.companyNote && <p className="role-side-note">{role.companyNote}</p>}
+                <p className="role-side-note">{role.location}</p>
+                <ul className="chips">
+                  {role.tools.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </article>
-        ))}
+          </div>
+        </div>
       </div>
-    </Section>
+    </article>
   );
 }
 
-function Initiatives() {
+function Work() {
   return (
-    <Section id="projects" title="Projects and initiatives">
+    <section id="work" className="block" aria-labelledby="work-title">
+      <div className="block-head">
+        <h2 id="work-title" className="block-title">
+          Selected <em className="metal">work</em>
+        </h2>
+        <p className="block-note">Open a role to see what I did there.</p>
+      </div>
+      <div className="stack">
+        {roles.map((r, i) => (
+          <RoleCard key={r.start} role={r} defaultOpen={i === 0} />
+        ))}
+      </div>
+
       <div className="initiatives">
         {initiatives.map((p) => (
-          <div key={p.title} className="initiative">
-            <h3>{p.title}</h3>
-            <p>{p.text}</p>
+          <div key={p.title} className="frame" onPointerMove={trackSpotlight}>
+            <div className="card initiative">
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </div>
           </div>
         ))}
       </div>
-    </Section>
+    </section>
   );
 }
+
+/* ---------- skills ---------- */
 
 function Skills() {
   return (
-    <Section id="skills" title="Skills">
-      <dl className="skills">
-        {skills.map((s) => (
-          <div key={s.group} className="skill-row">
-            <dt>{s.group}</dt>
-            <dd>
-              <ul className="skill-list">
-                {s.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Section>
+    <section id="skills" className="block" aria-labelledby="skills-title">
+      <div className="block-head">
+        <h2 id="skills-title" className="block-title">
+          The <em className="metal">toolkit</em>
+        </h2>
+        <p className="block-note">Platforms, ad tech and analytics I work in day to day.</p>
+      </div>
+      <div className="frame" onPointerMove={trackSpotlight}>
+        <dl className="card skills">
+          {skills.map((s) => (
+            <div key={s.group} className="skill-row">
+              <dt>{s.group}</dt>
+              <dd>
+                <ul className="chips">
+                  {s.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }
 
-function Education() {
+/* ---------- about ---------- */
+
+function About() {
   return (
-    <Section id="education" title="Education">
-      <div className="degrees">
-        {degrees.map((d) => (
-          <div key={d.degree} className="degree">
-            <div>
-              <h3>{d.degree}</h3>
-              <p>
-                {d.school}, {d.location}
-              </p>
-            </div>
-            <p className="degree-date">{formatMonth(d.date)}</p>
-          </div>
-        ))}
+    <section id="about" className="block" aria-labelledby="about-title">
+      <div className="block-head">
+        <h2 id="about-title" className="block-title">
+          A little <em className="metal">about me</em>
+        </h2>
       </div>
-    </Section>
+      <div className="about">
+        <div className="frame about-photo">
+          <img src={photoSrc} alt={`Portrait of ${profile.name}`} width={896} height={814} />
+        </div>
+        <div className="about-text">
+          <p className="about-summary">{summary}</p>
+          <div className="education">
+            <h3 className="education-title">Education</h3>
+            <ul>
+              {degrees.map((d) => (
+                <li key={d.degree}>
+                  <span className="edu-degree">{d.degree}</span>
+                  <span className="edu-school">
+                    {d.school}, {d.location}
+                  </span>
+                  <span className="edu-date">{formatMonth(d.date)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
+
+/* ---------- contact + footer ---------- */
 
 function Contact() {
   return (
     <section id="contact" className="contact" aria-labelledby="contact-title">
-      <div className="wrap contact-grid">
-        <div>
-          <h2 id="contact-title" className="contact-title">
-            Contact
-          </h2>
-          <p className="contact-text">Email is the quickest way to reach me.</p>
-        </div>
-        <div className="contact-body">
-          <a className="contact-email" href={`mailto:${profile.email}`}>
-            {profile.email}
-          </a>
-          <ul className="contact-links">
-            <li>
-              <a href={profile.phoneHref}>
-                <PhoneIcon />
-                {profile.phone}
-              </a>
-            </li>
-            <li>
-              <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">
-                <LinkedInIcon />
-                linkedin.com/in/abhishek-clinton
-              </a>
-            </li>
-            <li>
-              <a href={resumeHref} download="Abhishek_Clinton_Resume.pdf">
-                <DownloadIcon />
-                Download résumé (PDF)
-              </a>
-            </li>
-          </ul>
-        </div>
+      <h2 id="contact-title" className="contact-title">
+        Let&rsquo;s <em className="metal">talk.</em>
+      </h2>
+      <a className="contact-email" href={`mailto:${profile.email}`}>
+        {profile.email}
+      </a>
+      <div className="contact-actions">
+        <a className="btn btn-light" href={resumeHref} download="Abhishek_Clinton_Resume.pdf">
+          <DownloadIcon />
+          Download resume
+        </a>
+        <a className="btn" href={profile.linkedin} target="_blank" rel="noopener noreferrer">
+          LinkedIn <ArrowUpRight />
+        </a>
+        <a className="btn" href={profile.phoneHref}>
+          {profile.phone}
+        </a>
       </div>
     </section>
   );
@@ -413,9 +512,39 @@ function Contact() {
 function Footer() {
   return (
     <footer className="footer">
-      <div className="wrap footer-inner">
+      <div className="footer-cols">
+        <div>
+          <p className="footer-label">Main</p>
+          <ul>
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a href={`#${s.id}`}>{s.label}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="footer-label">Contact</p>
+          <ul>
+            <li>
+              <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">
+                LinkedIn
+              </a>
+            </li>
+            <li>
+              <a href={resumeHref} target="_blank" rel="noopener noreferrer">
+                Resume
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${profile.email}`}>Email</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="footer-base">
         <p>
-          © {new Date().getFullYear()} {profile.name}
+          © {new Date().getFullYear()} {profile.name}. All rights reserved.
         </p>
         <p>References available on request.</p>
       </div>
@@ -429,17 +558,21 @@ export default function App() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <Nav />
+      <div className="backdrop" aria-hidden="true" />
+      <TopBar />
       <main id="main">
         <Hero />
-        <About />
-        <Experience />
-        <Initiatives />
-        <Skills />
-        <Education />
+        <div className="container">
+          <Timeline />
+          <Work />
+          <Skills />
+          <About />
+          <Contact />
+        </div>
       </main>
-      <Contact />
-      <Footer />
+      <div className="container">
+        <Footer />
+      </div>
     </>
   );
 }
